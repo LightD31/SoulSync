@@ -409,6 +409,16 @@ export const SETTINGS_ENTRIES: SettingsEntry[] = entries([
     open: { service: 'acoustid' },
   },
   {
+    label: "Approve songs AcoustID doesn't know",
+    tab: 'connections',
+    anchor: id('acoustid-approve-unknown'),
+    file: 'connections-extras.tsx',
+    hint: 'by MusicBrainz ID and length',
+    keywords: 'acoustid not found unverified review approve automatically musicbrainz',
+    side: 'music',
+    open: { service: 'acoustid' },
+  },
+  {
     label: 'Pollinations API key',
     tab: 'connections',
     anchor: id('pollinations-api-key'),
@@ -602,6 +612,15 @@ export const SETTINGS_ENTRIES: SettingsEntry[] = entries([
     file: 'source-panels-more.tsx',
     hint: 'YouTube',
     keywords: 'ytdlp youtube nightly stable update',
+    open: { source: 'youtube' },
+  },
+  {
+    label: 'Keep yt-dlp up to date',
+    tab: 'downloads',
+    anchor: id('ytdlp-auto-update'),
+    file: 'source-panels-more.tsx',
+    hint: 'YouTube',
+    keywords: 'ytdlp youtube update daily automatic 403 forbidden',
     open: { source: 'youtube' },
   },
   {
@@ -884,6 +903,14 @@ export const SETTINGS_ENTRIES: SettingsEntry[] = entries([
     file: 'quality-tab.tsx',
     hint: 'Audio Verification',
     keywords: 'truncated broken files ffmpeg',
+  },
+  {
+    label: 'Check every download for damage',
+    tab: 'quality',
+    anchor: id('verify-decode'),
+    file: 'quality-tab.tsx',
+    hint: 'Audio Verification',
+    keywords: 'damaged corrupt broken cut off truncated decode flac mp3',
   },
   {
     label: 'Video quality profiles',
@@ -1311,7 +1338,7 @@ export const SETTINGS_ENTRIES: SettingsEntry[] = entries([
     anchor: heading('Show only what you use'),
     file: 'appearance-tab.tsx',
     hint: 'hide pages you never open',
-    keywords: 'customize sidebar hide features pages',
+    keywords: 'customize sidebar hide features pages music only lightweight turn off video games',
   },
 
   // ── System ──

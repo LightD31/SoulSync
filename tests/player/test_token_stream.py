@@ -235,6 +235,7 @@ def test_a_converted_tracks_stream_url_carries_convert_before_the_token(route, m
 
     class Plan:
         needed = True
+        optional = False
         mime = "audio/flac"
         source = "ALAC"
 
@@ -247,7 +248,7 @@ def test_a_converted_tracks_stream_url_carries_convert_before_the_token(route, m
     src = Source("file", "audio/alac", path="/music/song.m4a", duration=200.0,
                  verdict={"verdict": "yes"}, extra={}, private={})
     monkeypatch.setattr(P, "resolve", lambda t, i, part=None: src)
-    monkeypatch.setattr(SC, "look", lambda path: Song())
+    monkeypatch.setattr(SC, "look", lambda path, mp4=False: Song())
     monkeypatch.setattr(SC, "available", lambda: True)
     monkeypatch.setattr(SC, "kick", lambda song: True)
     body = client.get("/api/player/playable/track/9").get_json()
@@ -723,11 +724,14 @@ def test_a_burn_naming_an_embedded_picture_subtitle_is_kept(monkeypatch):
     assert not any("burn ignored" in r for r in p.reasons)
 
 
-def test_the_hls_routes_only_convert_video(route, monkeypatch):
+def test_the_hls_routes_only_convert_what_the_player_plays(route, monkeypatch):
     client, state, _ = route
     _hls(monkeypatch, state)
-    assert client.get("/api/player/token-transcode/track/5/index.m3u8?ct=x").status_code == 400
-    assert client.get("/api/player/token-transcode/track/5/seg/0.ts?ct=x").status_code == 400
+    assert client.get("/api/player/token-transcode/podcast_episode/5/index.m3u8?ct=x").status_code == 400
+    assert client.get("/api/player/token-transcode/podcast_episode/5/seg/0.ts?ct=x").status_code == 400
+    # a song only has its sound made at another volume, never the converter's mp4
+    assert client.get("/api/player/token-transcode/track/5?ct=x").status_code == 400
+    assert client.get("/api/player/token-transcode/track/5/master.m3u8?ct=x").status_code == 400
 
 
 

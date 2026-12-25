@@ -2174,9 +2174,32 @@
       "scenario": "music",
       "from": "nightly",
       "to": "stable",
-      "saves": null,
+      "saves": {
+        "settings": {
+          "youtube": {
+            "ytdlp_channel": "stable"
+          }
+        }
+      },
       "asked": "stable",
-      "noSave": "local state: which yt-dlp channel the status line and the Update button are for"
+      "shows": ["youtube.ytdlp_channel"]
+    },
+    "#ytdlp-auto-update": {
+      "sel": "#ytdlp-auto-update",
+      "kind": "checkbox",
+      "sides": ["music", "video"],
+      "scenario": "music",
+      "from": false,
+      "to": true,
+      "saves": {
+        "settings": {
+          "youtube": {
+            "ytdlp_auto_update": true
+          }
+        }
+      },
+      "asked": true,
+      "shows": ["youtube.ytdlp_auto_update"]
     },
     "#youtube-cooldown-minutes": {
       "sel": "#youtube-cooldown-minutes",
@@ -2904,8 +2927,8 @@
       "asked": false,
       "showsEndpoint": "/api/quality-profile/custom"
     },
-    "#verify-flac-decode": {
-      "sel": "#verify-flac-decode",
+    "#verify-decode": {
+      "sel": "#verify-decode",
       "kind": "checkbox",
       "sides": ["music", "video"],
       "scenario": "music",
@@ -2914,12 +2937,12 @@
       "saves": {
         "settings": {
           "post_processing": {
-            "verify_flac_decode": false
+            "verify_decode": false
           }
         }
       },
       "asked": false,
-      "shows": ["post_processing.verify_flac_decode"]
+      "shows": ["post_processing.verify_decode"]
     },
     "#import-replace-lower-quality": {
       "sel": "#import-replace-lower-quality",
@@ -11774,6 +11797,24 @@
       "asked": false,
       "shows": ["acoustid.enabled"]
     },
+    "#acoustid-approve-unknown": {
+      "sel": "#acoustid-approve-unknown",
+      "kind": "checkbox",
+      "only": "music",
+      "sides": ["music", "video"],
+      "scenario": "music",
+      "from": false,
+      "to": true,
+      "saves": {
+        "settings": {
+          "acoustid": {
+            "approve_unknown": true
+          }
+        }
+      },
+      "asked": true,
+      "shows": ["acoustid.approve_unknown"]
+    },
     "#listenbrainz-token": {
       "sel": "#listenbrainz-token",
       "kind": "text",
@@ -11921,6 +11962,30 @@
       "saves": null,
       "asked": "guard-probe",
       "noSave": "a filter box over a list on the page: saves nothing (Enter in the genre box adds a genre, pinned by the genreWhitelist composite)"
+    },
+    "input[type=\"checkbox\"][aria-label=\"Tick every device on this page\"]": {
+      "sel": "input[type=\"checkbox\"][aria-label=\"Tick every device on this page\"]",
+      "weak": "context",
+      "kind": "checkbox",
+      "sides": ["music", "video"],
+      "scenario": "music",
+      "from": false,
+      "to": true,
+      "saves": null,
+      "asked": true,
+      "noSave": "ticks devices in the paired list for Unpair, which is its own request: saves nothing"
+    },
+    "input[type=\"checkbox\"][aria-label=\"Tick Car stereo\"]": {
+      "sel": "input[type=\"checkbox\"][aria-label=\"Tick Car stereo\"]",
+      "weak": "context",
+      "kind": "checkbox",
+      "sides": ["music", "video"],
+      "scenario": "music",
+      "from": false,
+      "to": true,
+      "saves": null,
+      "asked": true,
+      "noSave": "ticks devices in the paired list for Unpair, which is its own request: saves nothing"
     },
     "#devices-upnp-toggle": {
       "sel": "#devices-upnp-toggle",
@@ -14929,6 +14994,13 @@
       "sides": ["music"],
       "scenario": "music"
     },
+    "#dlchain-panel \"Use Friend servers\"": {
+      "label": "Use Friend servers",
+      "anchor": "dlchain-panel",
+      "count": 1,
+      "sides": ["music", "video"],
+      "scenario": "music"
+    },
     "#stg-view-downloads-sources \"More about this setting\"": {
       "label": "More about this setting",
       "anchor": "stg-view-downloads-sources",
@@ -15843,7 +15915,7 @@
     "#youtube-settings-container \"More about this setting\"": {
       "label": "More about this setting",
       "anchor": "youtube-settings-container",
-      "count": 7,
+      "count": 8,
       "sides": ["music", "video"],
       "scenario": "music"
     },
@@ -16731,6 +16803,13 @@
     },
     "#video-libraries-list \"EXT.to\"": {
       "label": "EXT.to",
+      "anchor": "video-libraries-list",
+      "count": 3,
+      "sides": ["music", "video"],
+      "scenario": "music"
+    },
+    "#video-libraries-list \"Friend servers\"": {
+      "label": "Friend servers",
       "anchor": "video-libraries-list",
       "count": 3,
       "sides": ["music", "video"],
@@ -18093,6 +18172,13 @@
       "sides": ["music", "video"],
       "scenario": "music"
     },
+    "#stg-view-advanced-backups \"Export or import settings\"": {
+      "label": "Export or import settings",
+      "anchor": "stg-view-advanced-backups",
+      "count": 1,
+      "sides": ["music", "video"],
+      "scenario": "music"
+    },
     "#stg-view-advanced-activity \"More about this setting\"": {
       "label": "More about this setting",
       "anchor": "stg-view-advanced-activity",
@@ -18213,7 +18299,7 @@
     "\"More about this setting\"": {
       "label": "More about this setting",
       "anchor": "",
-      "count": 21,
+      "count": 22,
       "sides": ["music", "video"],
       "scenario": "music"
     },
@@ -18400,16 +18486,9 @@
       "sides": ["music", "video"],
       "scenario": "music"
     },
-    "#stg-view-devices-all \"See the free ways around it\"": {
-      "label": "See the free ways around it",
-      "anchor": "stg-view-devices-all",
-      "count": 1,
-      "sides": ["music", "video"],
-      "scenario": "music"
-    },
-    "#stg-view-devices-all \"Check again\"": {
-      "label": "Check again",
-      "anchor": "stg-view-devices-all",
+    "#stg-view-devices-paired \"Only at home right now: your internet provider shares its addressReach from outs\"": {
+      "label": "Only at home right now: your internet provider shares its addressReach from outs",
+      "anchor": "stg-view-devices-paired",
       "count": 1,
       "sides": ["music", "video"],
       "scenario": "music"
@@ -18420,24 +18499,38 @@
       "sides": ["music", "video"],
       "scenario": "music"
     },
-    "#stg-view-devices-all \"Rename\"": {
-      "label": "Rename",
-      "anchor": "stg-view-devices-all",
+    "#stg-view-devices-paired \"Car stereo\"": {
+      "label": "Car stereo",
+      "anchor": "stg-view-devices-paired",
       "count": 1,
       "sides": ["music", "video"],
       "scenario": "music"
     },
-    "#stg-view-devices-all \"Unpair\"": {
-      "label": "Unpair",
-      "anchor": "stg-view-devices-all",
+    "#stg-view-devices-paired \"Send them an invite link\"": {
+      "label": "Send them an invite link",
+      "anchor": "stg-view-devices-paired",
       "count": 1,
       "sides": ["music", "video"],
       "scenario": "music"
     },
-    "#stg-view-devices-all \"More about this setting\"": {
+    "#stg-view-devices-outside \"See the free ways around it\"": {
+      "label": "See the free ways around it",
+      "anchor": "stg-view-devices-outside",
+      "count": 1,
+      "sides": ["music", "video"],
+      "scenario": "music"
+    },
+    "#stg-view-devices-outside \"Check again\"": {
+      "label": "Check again",
+      "anchor": "stg-view-devices-outside",
+      "count": 1,
+      "sides": ["music", "video"],
+      "scenario": "music"
+    },
+    "#stg-view-devices-outside \"More about this setting\"": {
       "label": "More about this setting",
-      "anchor": "stg-view-devices-all",
-      "count": 5,
+      "anchor": "stg-view-devices-outside",
+      "count": 1,
       "sides": ["music", "video"],
       "scenario": "music"
     },
@@ -18472,36 +18565,41 @@
       "sides": ["music", "video"],
       "scenario": "music"
     },
+    "#stg-view-devices-outside \"Show the details· fingerprint, addresses, ports, pairing service\"": {
+      "label": "Show the details· fingerprint, addresses, ports, pairing service",
+      "anchor": "stg-view-devices-outside",
+      "count": 1,
+      "sides": ["music", "video"],
+      "scenario": "music"
+    },
     "#music-app-set-up": {
       "id": "music-app-set-up",
       "count": 1,
       "sides": ["music", "video"],
       "scenario": "music"
     },
-    "#stg-view-devices-all \"How music apps are served· converting, media servers, Daily Mixes, on the fly\"": {
+    "#stg-view-devices-apps \"How music apps are served· converting, media servers, Daily Mixes, on the fly\"": {
       "label": "How music apps are served· converting, media servers, Daily Mixes, on the fly",
-      "anchor": "stg-view-devices-all",
+      "anchor": "stg-view-devices-apps",
       "count": 1,
       "sides": ["music", "video"],
       "scenario": "music"
     },
-    "#stg-view-devices-all \"Create invite link\"": {
-      "label": "Create invite link",
-      "anchor": "stg-view-devices-all",
+    "#stg-view-devices-apps \"More about this setting\"": {
+      "label": "More about this setting",
+      "anchor": "stg-view-devices-apps",
+      "count": 4,
+      "sides": ["music", "video"],
+      "scenario": "music"
+    },
+    "#friends-join": {
+      "id": "friends-join",
       "count": 1,
       "sides": ["music", "video"],
       "scenario": "music"
     },
-    "#stg-view-devices-all \"Revoke\"": {
-      "label": "Revoke",
-      "anchor": "stg-view-devices-all",
-      "count": 1,
-      "sides": ["music", "video"],
-      "scenario": "music"
-    },
-    "#stg-view-devices-all \"Show the details· fingerprint, addresses, ports, pairing service\"": {
-      "label": "Show the details· fingerprint, addresses, ports, pairing service",
-      "anchor": "stg-view-devices-all",
+    "#friends-make": {
+      "id": "friends-make",
       "count": 1,
       "sides": ["music", "video"],
       "scenario": "music"
@@ -19147,7 +19245,6 @@
       "lossy-copy-delete-original",
       "acoustid-require-verified",
       "audio-completeness-check",
-      "verify-flac-decode",
       "m3u-export-enabled",
       "library-m3u-enabled",
       "library-m3u-path",
@@ -19305,6 +19402,7 @@
       "experimental-bandcamp-enabled"
     ],
     "auditOnly": {
+      "verify-flac-decode": "it became #verify-decode, a check of every format that is on by default",
       "library-discography-source-group": "not a form control: a <div> on the page",
       "service-tile-grid": "not a form control: a <div> on the page",
       "spotify-disconnect-btn": "a button, held in `buttons`",

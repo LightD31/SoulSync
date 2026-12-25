@@ -2460,7 +2460,7 @@ function renderDownloadAuditHero(entry) {
     const pills = [];
     if (entry.download_source) pills.push(_auditHeroPill('source', entry.download_source));
     if (entry.quality) pills.push(_auditHeroPill('quality', entry.quality));
-    const _vsLabels = { verified: 'Verified', unverified: 'Unverified', force_imported: 'Force-imported', human_verified: 'Human verified' };
+    const _vsLabels = { verified: 'Verified', unverified: 'Unverified', force_imported: 'Force-imported', human_verified: 'Human verified', id_matched: 'Matched by ID' };
     if (entry.verification_status && _vsLabels[entry.verification_status]) {
         pills.push(_auditHeroPill('verify', _vsLabels[entry.verification_status], entry.verification_status));
     } else if (entry._quarantined) {
@@ -2999,6 +2999,7 @@ function auditVerifyStatus(entry) {
     if (entry._quarantined) return 'error';
     if (entry.verification_status === 'human_verified') return 'complete';
     if (entry.verification_status === 'verified') return 'complete';
+    if (entry.verification_status === 'id_matched') return 'complete';
     if (entry.verification_status === 'force_imported') return 'partial';
     if (entry.verification_status === 'unverified') return 'partial';
     return auditStatusFromAcoustid(entry.acoustid_result);
@@ -3016,6 +3017,9 @@ function buildVerificationDetail(entry) {
     }
     if (entry.verification_status === 'unverified') {
         return 'Imported but not hard-confirmed: AcoustID could not verify this file (ambiguous / cross-script metadata / no fingerprint match). Review it under Unverified/Quarantine on the Downloads page.';
+    }
+    if (entry.verification_status === 'id_matched') {
+        return 'Matched by ID: AcoustID has no entry for this song, and the file\'s MusicBrainz ID and length match. The AcoustID scanner keeps checking it.';
     }
     if (entry.verification_status === 'verified') {
         return 'AcoustID fingerprint matched the expected track.';
@@ -4986,12 +4990,12 @@ const TOOL_HELP_CONTENT = {
             <ol>
                 <li>A <strong>60 second debounce</strong> groups rapid requests — if multiple downloads finish close together, only one scan is triggered</li>
                 <li>After the debounce, your media server is told to scan</li>
-                <li>SoulSync waits <strong>~5 minutes</strong> (your media server doesn't report when it's finished, so this is an assumed completion time)</li>
+                <li>SoulSync waits until your media server is finished. Navidrome says so itself, Plex and Jellyfin are asked after <strong>5 minutes</strong></li>
                 <li>The <strong>Library Scan Done</strong> event fires, which can trigger follow-up actions like a database update</li>
             </ol>
 
             <h4>Default use</h4>
-            <p>The system automation <strong>Auto-Scan After Downloads</strong> uses this action to automatically scan your library when a batch download completes. You can disable that automation if you prefer to scan manually.</p>
+            <p>The system automation <strong>Auto-Scan After Downloads</strong> uses this action to automatically scan your library when a batch download completes. While it is on, SoulSync also asks for one scan after Organize, an undo or a fixed file path moved files. You can disable that automation if you prefer to scan manually.</p>
 
             <h4>Note</h4>
             <p>Jellyfin and Navidrome often detect new files automatically, but the scan ensures nothing is missed.</p>

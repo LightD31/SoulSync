@@ -26,6 +26,7 @@ import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+from database import connection_pool
 from utils.logging_config import get_logger
 
 logger = get_logger("video_database")
@@ -59,6 +60,25 @@ def _publish_video_event(event_type: str, data: dict, owner=None) -> None:
         publish(event_type, owned(data, owner))
     except Exception:   # noqa: BLE001
         logger.debug("video event publish failed for %s", event_type, exc_info=True)
+
+
+def _event_picture(url) -> dict:
+    """the poster for a note (#2941), when it's an address others can open"""
+    url = str(url or "").strip()
+    return {"image_url": url} if url.startswith(("http://", "https://")) else {}
+
+
+def _event_episode(episodes, added: int) -> dict:
+    """season and episode for a note: both when it's one episode, the season
+    alone when they're all from it"""
+    seasons = {e.get("season_number") for e in episodes if isinstance(e, dict)}
+    if len(seasons) != 1 or None in seasons:
+        return {}
+    out = {"season": seasons.pop()}
+    if added == 1 and len(episodes) == 1:
+        out["episode"] = episodes[0].get("episode_number")
+    return out
+
 
 # Bump when video_schema.sql changes in a way worth recording. Stored in
 # PRAGMA user_version as a backstop indicator (nothing gates on it yet).
@@ -95,7 +115,7 @@ def _yt_skip_reason(state) -> str | None:
     return "%d failed attempt%s — will try again on the next run" % (
         attempts, "" if attempts == 1 else "s")
 
-SCHEMA_VERSION = 94   # v94: media_files bit_depth + pix_fmt + interlaced + video_bitrate_kbps (the converter's probed facts, kept across restarts and same-size rescans, #2873); v93: shows.pack_numbering (a show whose packs are numbered by another TMDB order, translated on import, #2861); v92: video_wish_attempts + video_wish_blocklist + video_grab_log + video_import_parked (a wished title's attempt budget, the releases it already grabbed, the breaker's grab count, and finished downloads waiting on an import retry, #2838); v91: video_downloads.cleared_at (a cleared torrent the seeding sweep still owes a removal, #2825); v90: video_stream_links (.strm files and stream symlinks under the stream folders, #2565); v89: video_leaving_rules + video_leaving_soon (rules put titles on a dated Leaving Soon list, then act, #2503); v88: video_file_libraries + video_title_memberships (a title is in every library its files sit in, each file follows its own library, #2501) + video_downloads.slow_since (the slow-download rule, #2502); v87: video_preview_thumbs (the background preview thumbnail job's record, by file name + size); v86: video_requests metadata (source, requested_seasons, target_library_id/name, approved_by_name, modified_by/name/at) + video_request_events timeline (#2416); v85: collection_definitions.show_on_home + show_in_guide (a collection's own home row and guide channel, NULL = the default) and the chart presets named by kind; v84: collection_members (each collection's library members, resolved ahead for the player); v83: video_downloads.client_id + routing_key (the download client instance a grab went to, and the library routing its completed path is read by, #2336); v82: video_title_names (the names a title is known by, for the display title, #2367); v81: subtitle_ai_jobs (the ai subtitle queue) + subtitle_delays (a profile's delay per subtitle file); v80: video_file_loudness (each file's measured loudness, for the player's video levelling); v79: skip markers (video_segments, suppressions, audio fingerprints, analysis state, written .edl sidecars; existing libraries don't write .edl until switched on); v78: seerr_request_links (seerr in front, soulsync behind it in place of radarr and sonarr, #2324); v77: home_videos (a player library of clips from a camera or phone, never looked up); v76: video_requests.acquisition + video_wishlist.awaiting_selection (an approved request held for a release pick, #2199); v75: video_request_log.kind (music, movies and TV each have their own request limit); v74: quality_profiles.media_type (movie | tv | NULL = both, #2168); v73: video_request_log (the request limit counts asks, not surviving rows) + video_downloads/video_download_history.profile_id (who started a grab); v72: idx_episodes_summary (the library manager sums a show up from the index alone); v71: video_title_freshness (when each source was last asked about a title, for the detail page refresh); v70: video_file_changes (file history and undo) + movies/shows.hands_off (the padlock: automation leaves the title and its files alone); v69: episode_scene_numbers (a lumped anime season the server numbers TMDB's way is searched by its split numbers) + re-sync those shows; v68: re-sync anime whose split the anime map's stale or early entries held back (Dandadan, Apothecary Diaries, Tokyo Revengers); v67: video_wishlist.filed_library_id (the library a wish files into, for the wanted list's library filter, #2029); v66: second copies in another library (video_title_copies, video_library_id on wishlist / downloads / movies / shows, the movie wishlist unique per library, #2029); v65: video_libraries + video_title_libraries (#2029, the main and 4K folders become libraries); v64: re-sync anime TMDB lumped that AniList splits; v63: video_title_profiles (a quality profile picked for a title before it lands); v62: video_watch_state (per-profile watch state, #1941); v61: anime layer (anime_id_map, video_anime, anilist by id, on for everyone once); v60: media_files audio/subtitle languages (#Thibs language tags); v59: re-sync shows left with day-apart lumped-season rows; v58: video_airing_offers (airing auto-wishlist receipts); v57: video_repair_findings.last_error + video_repair_job_runs.error_text (findings parity); v56: re-sync shows TMDB lumped into one season (tvdb regroup); v54: shows.library_name + show_type_hints (anime by library); v53: tvdb_episode_cache (scene numbering); v52: subtitle_overrides ("Replace Bazarr" Phase 3); v51: subtitle_fetch_history + subtitle_quota ("Replace Bazarr" Phase 2); v50: subtitle_wanted ("Replace Bazarr" subtitle wanted queue); v49: per-profile video_watchlist/video_wishlist isolation; v48: video_manual_matches ("I have this" manual library links); v47: video_extto_cache (Fresh Releases match cache); v46: media_files format facts (channels/HDR/Atmos badges); v45: per-episode watch state + resume offsets (Continue Watching); v44: video_wishlist.search_attempts/last_search_at
+SCHEMA_VERSION = 95   # v95: collection_definitions.shelf (the group a collection was put in by hand) + collection_server_order (the server's own collections in its order, its separators read as headings, #2942); v94: media_files bit_depth + pix_fmt + interlaced + video_bitrate_kbps (the converter's probed facts, kept across restarts and same-size rescans, #2873); v93: shows.pack_numbering (a show whose packs are numbered by another TMDB order, translated on import, #2861); v92: video_wish_attempts + video_wish_blocklist + video_grab_log + video_import_parked (a wished title's attempt budget, the releases it already grabbed, the breaker's grab count, and finished downloads waiting on an import retry, #2838); v91: video_downloads.cleared_at (a cleared torrent the seeding sweep still owes a removal, #2825); v90: video_stream_links (.strm files and stream symlinks under the stream folders, #2565); v89: video_leaving_rules + video_leaving_soon (rules put titles on a dated Leaving Soon list, then act, #2503); v88: video_file_libraries + video_title_memberships (a title is in every library its files sit in, each file follows its own library, #2501) + video_downloads.slow_since (the slow-download rule, #2502); v87: video_preview_thumbs (the background preview thumbnail job's record, by file name + size); v86: video_requests metadata (source, requested_seasons, target_library_id/name, approved_by_name, modified_by/name/at) + video_request_events timeline (#2416); v85: collection_definitions.show_on_home + show_in_guide (a collection's own home row and guide channel, NULL = the default) and the chart presets named by kind; v84: collection_members (each collection's library members, resolved ahead for the player); v83: video_downloads.client_id + routing_key (the download client instance a grab went to, and the library routing its completed path is read by, #2336); v82: video_title_names (the names a title is known by, for the display title, #2367); v81: subtitle_ai_jobs (the ai subtitle queue) + subtitle_delays (a profile's delay per subtitle file); v80: video_file_loudness (each file's measured loudness, for the player's video levelling); v79: skip markers (video_segments, suppressions, audio fingerprints, analysis state, written .edl sidecars; existing libraries don't write .edl until switched on); v78: seerr_request_links (seerr in front, soulsync behind it in place of radarr and sonarr, #2324); v77: home_videos (a player library of clips from a camera or phone, never looked up); v76: video_requests.acquisition + video_wishlist.awaiting_selection (an approved request held for a release pick, #2199); v75: video_request_log.kind (music, movies and TV each have their own request limit); v74: quality_profiles.media_type (movie | tv | NULL = both, #2168); v73: video_request_log (the request limit counts asks, not surviving rows) + video_downloads/video_download_history.profile_id (who started a grab); v72: idx_episodes_summary (the library manager sums a show up from the index alone); v71: video_title_freshness (when each source was last asked about a title, for the detail page refresh); v70: video_file_changes (file history and undo) + movies/shows.hands_off (the padlock: automation leaves the title and its files alone); v69: episode_scene_numbers (a lumped anime season the server numbers TMDB's way is searched by its split numbers) + re-sync those shows; v68: re-sync anime whose split the anime map's stale or early entries held back (Dandadan, Apothecary Diaries, Tokyo Revengers); v67: video_wishlist.filed_library_id (the library a wish files into, for the wanted list's library filter, #2029); v66: second copies in another library (video_title_copies, video_library_id on wishlist / downloads / movies / shows, the movie wishlist unique per library, #2029); v65: video_libraries + video_title_libraries (#2029, the main and 4K folders become libraries); v64: re-sync anime TMDB lumped that AniList splits; v63: video_title_profiles (a quality profile picked for a title before it lands); v62: video_watch_state (per-profile watch state, #1941); v61: anime layer (anime_id_map, video_anime, anilist by id, on for everyone once); v60: media_files audio/subtitle languages (#Thibs language tags); v59: re-sync shows left with day-apart lumped-season rows; v58: video_airing_offers (airing auto-wishlist receipts); v57: video_repair_findings.last_error + video_repair_job_runs.error_text (findings parity); v56: re-sync shows TMDB lumped into one season (tvdb regroup); v54: shows.library_name + show_type_hints (anime by library); v53: tvdb_episode_cache (scene numbering); v52: subtitle_overrides ("Replace Bazarr" Phase 3); v51: subtitle_fetch_history + subtitle_quota ("Replace Bazarr" Phase 2); v50: subtitle_wanted ("Replace Bazarr" subtitle wanted queue); v49: per-profile video_watchlist/video_wishlist isolation; v48: video_manual_matches ("I have this" manual library links); v47: video_extto_cache (Fresh Releases match cache); v46: media_files format facts (channels/HDR/Atmos badges); v45: per-episode watch state + resume offsets (Continue Watching); v44: video_wishlist.search_attempts/last_search_at
 
 _DEFAULT_DB_PATH = "database/video_library.db"
 
@@ -602,6 +622,9 @@ _COLUMN_MIGRATIONS = [
     # an adopted collection's server-side presentation as last known
     # (sort/mode/summary/pinned, JSON): a sync pushes only what the user changed
     ("collection_definitions", "adopt_meta", "TEXT"),
+    # the group it was put in on the collections page (#2942), NULL = worked
+    # out (core/video/collections/shelves.py)
+    ("collection_definitions", "shelf", "TEXT"),
     # Watch state from the server (drives 'watched' smart-collection rules)
     ("movies", "play_count", "INTEGER"),
     ("movies", "last_viewed_at", "TEXT"),
@@ -1082,13 +1105,18 @@ class VideoDatabase:
 
     # ── connection ──────────────────────────────────────────────────────────
     def _get_connection(self) -> sqlite3.Connection:
-        """A fresh connection with the standard pragmas applied."""
-        conn = sqlite3.connect(str(self.database_path), timeout=30.0)
+        """A connection for one operation. It behaves like a new one; under the
+        hood an idle one is reused (database/connection_pool.py). A page opened up
+        to 37 of them, at 2.4 ms each and 8.7 on a busy server."""
+        return connection_pool.acquire(self.database_path, self._open_connection)
+
+    def _open_connection(self, check_same_thread: bool = True) -> sqlite3.Connection:
+        conn = sqlite3.connect(str(self.database_path), timeout=30.0, check_same_thread=check_same_thread)
         try:
             conn.row_factory = sqlite3.Row
+            conn.execute("PRAGMA busy_timeout = 30000")  # 30s, before anything that may have to wait
             conn.execute("PRAGMA foreign_keys = ON")
-            conn.execute("PRAGMA journal_mode = WAL")
-            conn.execute("PRAGMA busy_timeout = 30000")  # 30s
+            connection_pool.use_wal(conn)
         except Exception:
             # a file sqlite cannot read fails here, on the first pragma. the
             # handle must not outlive the error: Windows will not rename a
@@ -1126,6 +1154,7 @@ class VideoDatabase:
                 raise
             if conn is not None:
                 conn.close()
+            connection_pool.discard(self.database_path)   # a kept one holds the file too
             stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
             aside = self.database_path.with_name(f"{self.database_path.name}.unreadable-{stamp}")
             for suffix in ("", "-wal", "-shm"):
@@ -5783,7 +5812,9 @@ class VideoDatabase:
                 f"DELETE FROM video_download_history WHERE NOT {self._YT_LEDGER} "
                 "AND COALESCE(completed_at, grabbed_at) < datetime('now', '-365 days')")
             conn.commit()
-            return cur.lastrowid or 0
+            # an ignored insert has no id of its own: lastrowid is whatever the
+            # connection inserted before
+            return cur.lastrowid if cur.rowcount > 0 else 0
         except Exception:
             logger.exception("record_download_history failed for download %s", row.get("id"))
             conn.rollback()
@@ -8488,31 +8519,94 @@ class VideoDatabase:
         """Every collection definition, newest-edited first (light rows for the
         gallery) with the last-synced member count/time joined in.
         with_definition adds the parsed definition (the gallery works out each
-        one's home and guide default from it, then drops it)."""
+        one's home and guide default from it, then drops it). server_* is where
+        it stands on the server, as last listed (remember_server_collections)."""
+        cols = ("id", "name", "kind", "media_type", "poster_url", "summary", "sort_order",
+                "sync_mode", "pinned", "wishlist_missing", "enabled", "window_start", "window_end",
+                "collection_mode", "show_on_home", "show_in_guide", "art_source", "server_art_url",
+                "server_art_key", "server_art_composite", "server_art_at", "server_art_error",
+                "custom_poster_url", "shelf", "created_at", "updated_at",
+                *(("definition",) if with_definition else ()))
         conn = self._get_connection()
         try:
             rows = conn.execute(
-                "SELECT id, name, kind, media_type, poster_url, summary, sort_order, "
-                "sync_mode, pinned, wishlist_missing, enabled, window_start, window_end, "
-                "collection_mode, show_on_home, show_in_guide, art_source, server_art_url, "
-                "server_art_key, server_art_composite, server_art_at, server_art_error, "
-                "custom_poster_url, created_at, updated_at"
-                + (", definition " if with_definition else " ") +
-                "FROM collection_definitions ORDER BY updated_at DESC, id DESC").fetchall()
+                f"SELECT {', '.join('d.' + c for c in cols)}, s.member_count, s.synced_at, "
+                "s.server_id, o.place AS server_place, o.sort_title AS server_sort_title, "
+                "o.section AS server_section, o.heading AS server_heading "
+                "FROM collection_definitions d "
+                "LEFT JOIN collection_sync s ON s.definition_id = d.id "
+                "LEFT JOIN collection_server_order o "
+                "       ON o.server_source = s.server_source AND o.server_id = s.server_id "
+                "ORDER BY d.updated_at DESC, d.id DESC").fetchall()
             out = []
             for r in rows:
                 d = dict(r)
                 if with_definition:
                     d["definition"] = self._parse_definition(d.get("definition"))
-                s = conn.execute(
-                    "SELECT member_count, synced_at FROM collection_sync WHERE definition_id=?",
-                    (d["id"],)).fetchone()
-                d["member_count"] = s["member_count"] if s else None
-                d["synced_at"] = s["synced_at"] if s else None
                 out.append(d)
             return out
         finally:
             conn.close()
+
+    def remember_server_collections(self, server_source: str, listing: list) -> int:
+        """Keep the server's collections in the order it shows them, so the page
+        can go by it without asking again. What somebody said about a heading by
+        hand stays. An empty listing changes nothing: a server that is starting
+        up lists none. Returns how many there are."""
+        from core.video.collections.shelves import lay_out
+        listing = [c for c in listing or [] if c.get("server_id")]
+        if not listing:
+            return 0
+        conn = self._get_connection()
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            marked = {r["server_id"]: r["marked"] for r in conn.execute(
+                "SELECT server_id, marked FROM collection_server_order "
+                "WHERE server_source=? AND marked IS NOT NULL", (server_source,))}
+            conn.execute("DELETE FROM collection_server_order WHERE server_source=?", (server_source,))
+            conn.executemany(
+                "INSERT OR REPLACE INTO collection_server_order (server_source, server_id, name, sort_title, "
+                "section, media_type, count, smart, place, is_heading, heading, marked) "
+                "VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                [(server_source, str(c["server_id"]), c.get("name") or "", c.get("sort_title"),
+                  c.get("section"), c.get("media_type"), int(c.get("count") or 0), 1 if c.get("smart") else 0,
+                  c["place"], 1 if c["is_heading"] else 0, c["heading"], marked.get(str(c["server_id"])))
+                 for c in lay_out(listing, marked)])
+            conn.commit()
+            return len(listing)
+        except sqlite3.Error:
+            conn.rollback()
+            logger.exception("remember_server_collections failed")
+            return 0
+        finally:
+            conn.close()
+
+    def list_server_collection_order(self, server_source: str) -> list:
+        """What remember_server_collections kept, in the server's order."""
+        conn = self._get_connection()
+        try:
+            return [dict(r) for r in conn.execute(
+                "SELECT server_id, name, sort_title, section, media_type, count, smart, place, is_heading, "
+                "heading, marked, seen_at FROM collection_server_order WHERE server_source=? ORDER BY place",
+                (server_source,))]
+        finally:
+            conn.close()
+
+    def mark_collection_heading(self, server_source: str, server_id: str, heading) -> bool:
+        """This server collection is a heading (True), isn't (False), or goes by
+        how it looks again (None). The rest is laid out again around it."""
+        conn = self._get_connection()
+        try:
+            cur = conn.execute(
+                "UPDATE collection_server_order SET marked=? WHERE server_source=? AND server_id=?",
+                (None if heading is None else 1 if heading else 0, server_source, str(server_id)))
+            conn.commit()
+            found = cur.rowcount > 0
+        finally:
+            conn.close()
+        if found:
+            self.remember_server_collections(server_source, self.list_server_collection_order(server_source))
+        return found
 
     def get_collection_definition(self, definition_id: int) -> dict | None:
         """One definition with its parsed `definition` dict, or None."""
@@ -8537,7 +8631,8 @@ class VideoDatabase:
                                      wishlist_missing=False, enabled=True,
                                      window_start=None, window_end=None,
                                      collection_mode=None, show_on_home=None,
-                                     show_in_guide=None, custom_poster_url=None) -> int | None:
+                                     show_in_guide=None, custom_poster_url=None,
+                                     shelf=None) -> int | None:
         """Insert a collection definition; returns its id. `definition` may be a
         dict or a JSON string (dicts are serialized). A poster_url that isn't
         soulsync's generated route is a hand-set poster: it lands in
@@ -8552,14 +8647,14 @@ class VideoDatabase:
                 "INSERT INTO collection_definitions (name, kind, media_type, definition, "
                 "poster_url, summary, sort_order, sync_mode, pinned, wishlist_missing, enabled, "
                 "window_start, window_end, collection_mode, show_on_home, show_in_guide, "
-                "custom_poster_url) "
-                "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                "custom_poster_url, shelf) "
+                "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 (name, kind, media_type, raw, poster_url, summary, sort_order, sync_mode,
                  1 if pinned else 0, 1 if wishlist_missing else 0, 1 if enabled else 0,
                  (window_start or "").strip() or None, (window_end or "").strip() or None,
                  (collection_mode or "").strip() or None,
                  self._placement_value(show_on_home), self._placement_value(show_in_guide),
-                 custom_poster_url))
+                 custom_poster_url, self._shelf_value(shelf)))
             conn.commit()
             return cur.lastrowid
         except sqlite3.Error:
@@ -8567,6 +8662,10 @@ class VideoDatabase:
             return None
         finally:
             conn.close()
+
+    @staticmethod
+    def _shelf_value(shelf):
+        return " ".join(str(shelf or "").split())[:60] or None
 
     def update_collection_definition(self, definition_id: int, **fields) -> bool:
         """Patch only the provided fields (None values ignored) and bump
@@ -8576,7 +8675,7 @@ class VideoDatabase:
         allowed = {"name", "kind", "media_type", "definition", "poster_url", "summary",
                    "sort_order", "sync_mode", "pinned", "wishlist_missing", "enabled",
                    "window_start", "window_end", "collection_mode",
-                   "show_on_home", "show_in_guide", "art_source", "custom_poster_url"}
+                   "show_on_home", "show_in_guide", "art_source", "custom_poster_url", "shelf"}
         fields = dict(fields)
         if fields.get("poster_url"):
             gen, hand = self._split_poster(fields["poster_url"])
@@ -8592,6 +8691,10 @@ class VideoDatabase:
                 sets.append("custom_poster_url=?")
                 params.append(str(v).strip() or None)
                 continue          # the art, not the members: updated_at stays
+            if k == "shelf":
+                sets.append("shelf=?")       # where it stands on the page ("" = worked out again)
+                params.append(self._shelf_value(v))
+                continue
             if k in self._COLLECTION_PLACEMENT_COLS:
                 sets.append(f"{k}=?")
                 params.append(self._placement_value(v))
@@ -8627,6 +8730,29 @@ class VideoDatabase:
         except sqlite3.Error:
             logger.exception("update_collection_definition failed for %s", definition_id)
             return False
+        finally:
+            conn.close()
+
+    def update_collection_definitions(self, ids, *, shelf=None, enabled=None) -> int:
+        """Put many in a group ("" takes them out) or turn them on or off, in
+        one write. Returns how many there were."""
+        sets, params = [], []
+        if shelf is not None:
+            sets.append("shelf=?")
+            params.append(self._shelf_value(shelf))
+        if enabled is not None:
+            sets += ["enabled=?", "updated_at=datetime('now')"]
+            params.append(1 if enabled else 0)
+        if not sets:
+            return 0
+        conn = self._get_connection()
+        try:
+            cur = conn.execute(
+                f"UPDATE collection_definitions SET {', '.join(sets)} "
+                "WHERE id IN (SELECT value FROM json_each(?))",
+                (*params, json.dumps([int(i) for i in ids])))
+            conn.commit()
+            return cur.rowcount
         finally:
             conn.close()
 
@@ -8729,7 +8855,7 @@ class VideoDatabase:
             window_start=src.get("window_start"), window_end=src.get("window_end"),
             collection_mode=src.get("collection_mode"),
             show_on_home=src.get("show_on_home"), show_in_guide=src.get("show_in_guide"),
-            custom_poster_url=src.get("custom_poster_url"))
+            custom_poster_url=src.get("custom_poster_url"), shelf=src.get("shelf"))
 
     def resolve_smart_members(self, media_type: str, definition: dict) -> list:
         """Owned library items matching a smart definition's rules. Raises
@@ -8793,6 +8919,21 @@ class VideoDatabase:
     # resolve_smart_members uses, so a preset entry's count equals what the
     # collection will actually contain after apply + sync.
     _ON_SERVER = "server_id IS NOT NULL AND TRIM(server_id) != ''"
+
+    def collection_name_hints(self) -> dict:
+        """The genres, studios and networks of the library by name, for telling
+        what a collection called just that is about: {"genres": [...], ...}."""
+        conn = self._get_connection()
+        try:
+            return {shelf: [r[0] for r in conn.execute(sql)] for shelf, sql in (
+                ("genres", "SELECT name FROM genres"),
+                ("studios", "SELECT DISTINCT studio FROM movies WHERE studio IS NOT NULL AND studio != ''"),
+                ("networks", "SELECT DISTINCT network FROM shows WHERE network IS NOT NULL AND network != ''"))}
+        except sqlite3.Error:
+            logger.debug("collection_name_hints failed", exc_info=True)
+            return {}
+        finally:
+            conn.close()
 
     def owned_genre_counts(self, media_type: str, limit: int = 60) -> list:
         """Genres across owned items with counts, busiest first —
@@ -12915,7 +13056,8 @@ class VideoDatabase:
             conn.commit()
             # A refresh-upsert of an existing follow is not a new follow.
             if not (was and was["state"] == "follow"):
-                _publish_video_event("video_watchlist_added", {"kind": kind, "title": title}, owner=profile_id)
+                _publish_video_event("video_watchlist_added",
+                                     {"kind": kind, "title": title, **_event_picture(poster_url)}, owner=profile_id)
             return True
         except Exception:
             logger.exception("add_to_watchlist failed (%s %s)", kind, tmdb_id)
@@ -13404,7 +13546,8 @@ class VideoDatabase:
             conn.commit()
             if not existed:   # a refresh-upsert is not a new wish
                 _publish_video_event("video_wishlist_item_added",
-                                     {"kind": "movie", "title": title, "count": 1}, owner=profile_id)
+                                     {"kind": "movie", "title": title, "count": 1, "year": year or "",
+                                      **_event_picture(poster_url)}, owner=profile_id)
             return True
         except Exception:
             logger.exception("add_movie_to_wishlist failed (%s)", tmdb_id)
@@ -13821,7 +13964,9 @@ class VideoDatabase:
             conn.commit()
             if new_rows > 0:   # refresh-upserts of already-wished episodes don't fire
                 _publish_video_event("video_wishlist_item_added",
-                                     {"kind": "episode", "title": show_title, "count": new_rows}, owner=profile_id)
+                                     {"kind": "episode", "title": show_title, "count": new_rows,
+                                      **_event_episode(episodes, new_rows), **_event_picture(poster_url)},
+                                     owner=profile_id)
             return new_rows
         except Exception:
             logger.exception("add_episodes_to_wishlist failed (%s)", show_tmdb_id)
@@ -16634,7 +16779,9 @@ class VideoDatabase:
                 (int(profile_id), youtube_surrogate_id(cid), title, channel.get("avatar_url"), cid))
             conn.commit()
             if not (was and was["state"] == "follow"):
-                _publish_video_event("video_watchlist_added", {"kind": "channel", "title": title}, owner=profile_id)
+                _publish_video_event("video_watchlist_added",
+                                     {"kind": "channel", "title": title,
+                                      **_event_picture(channel.get("avatar_url"))}, owner=profile_id)
             return True
         except Exception:
             logger.exception("add_channel_to_watchlist failed (%s)", cid)
@@ -16856,7 +17003,9 @@ class VideoDatabase:
                 (int(profile_id), youtube_surrogate_id(pid), title, (playlist or {}).get("thumbnail_url"), pid))
             conn.commit()
             if not (was and was["state"] == "follow"):
-                _publish_video_event("video_watchlist_added", {"kind": "playlist", "title": title}, owner=profile_id)
+                _publish_video_event("video_watchlist_added",
+                                     {"kind": "playlist", "title": title,
+                                      **_event_picture((playlist or {}).get("thumbnail_url"))}, owner=profile_id)
             return True
         except Exception:
             logger.exception("add_playlist_to_watchlist failed (%s)", pid)
@@ -16975,7 +17124,8 @@ class VideoDatabase:
             conn.commit()
             if new_rows > 0:   # refresh-upserts of already-wished videos don't fire
                 _publish_video_event("video_wishlist_item_added",
-                                     {"kind": "youtube", "title": ctitle, "count": new_rows}, owner=profile_id)
+                                     {"kind": "youtube", "title": ctitle, "count": new_rows, **_event_picture(avatar)},
+                                     owner=profile_id)
             return n
         except Exception:
             logger.exception("add_videos_to_wishlist failed (%s)", cid)

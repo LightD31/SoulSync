@@ -46,6 +46,7 @@ import { useNowPlaying } from './now-playing';
 import { PlaceSwitcher } from './place-switcher';
 import { FourKAskHost } from './playback/fourk-ask';
 import { MusicView } from './playback/music-view';
+import { ElsewhereBar, OtherBrowserHost, useElsewhere } from './playback/other-browser';
 import { usePlayerSync } from './playback/presence';
 import { ReminderBell } from './playback/reminders';
 import { ResumeAsk } from './playback/resume';
@@ -62,7 +63,9 @@ import { Search } from './search';
 import { NAV_GROUPS, navFor, useSections, type NavEntry } from './sections';
 import { ShareLinkHost } from './share-link';
 import { Sheet } from './sheet';
+import { ListenTogetherHost } from './social/listen-together';
 import { SendSheetHost } from './social/send-sheet';
+import { useShownPath } from './use-shown-path';
 import { focusFirstIn, useSpatialNav } from './use-spatial-nav';
 
 const TOP_LEVEL_PATHS = new Set([
@@ -487,6 +490,7 @@ export function PlayerShell({ profileId }: { profileId: number | null }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const mainRef = useRef<HTMLElement>(null);
   const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const shown = useShownPath();
   const { data: profiles } = useQuery(profilesQuery());
   const { data: current } = useQuery(currentProfileQuery());
   const { data: playerSettings } = useQuery(playerSettingsQuery());
@@ -497,6 +501,7 @@ export function PlayerShell({ profileId }: { profileId: number | null }) {
   useSpatialNav(rootRef);
   usePlayerSync();
   const nowPlaying = useNowPlaying();
+  const elsewhere = useElsewhere();
   // the header sits clear over a hero at the top, and goes solid once the
   // page scrolls under it, so nothing reads through the search bar
   const [scrolled, setScrolled] = useState(false);
@@ -542,7 +547,7 @@ export function PlayerShell({ profileId }: { profileId: number | null }) {
       focusFirstIn(main.querySelector('[data-page]') as HTMLElement),
     );
     return () => cancelAnimationFrame(id);
-  }, [pathname]);
+  }, [shown]);
 
   // the manager's page title would otherwise stay, and its floating buttons
   // hide while the player is open (player.module.css)
@@ -568,7 +573,7 @@ export function PlayerShell({ profileId }: { profileId: number | null }) {
       className={s.app}
       ref={rootRef}
       data-player-root
-      data-bar={nowPlaying ? 'true' : undefined}
+      data-bar={nowPlaying || elsewhere ? 'true' : undefined}
       data-side-collapsed={collapsed ? 'true' : undefined}
       style={
         {
@@ -597,11 +602,11 @@ export function PlayerShell({ profileId }: { profileId: number | null }) {
             />
           </div>
         </div>
-        <div className={s.page} data-page key={pathname}>
+        <div className={s.page} data-page key={shown}>
           <Outlet />
         </div>
       </main>
-      {nowPlaying ? <TransportBar /> : null}
+      {nowPlaying ? <TransportBar /> : elsewhere ? <ElsewhereBar {...elsewhere} /> : null}
       <VideoPlayer />
       <ResumeAsk />
       <MusicView />
@@ -614,6 +619,8 @@ export function PlayerShell({ profileId }: { profileId: number | null }) {
       <AdventureHost />
       <AddToVideoPlaylistHost />
       <SendSheetHost />
+      <ListenTogetherHost />
+      <OtherBrowserHost />
       <ShareLinkHost />
       <RatePromptHost />
       <RateSheetHost />

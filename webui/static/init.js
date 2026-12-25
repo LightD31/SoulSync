@@ -950,8 +950,15 @@ async function submitLogin() {
     }
 }
 
+// something removed with its Undo still showing is sent before the profile
+// changes: the server takes it off the list of whoever is signed in by then
+async function pfFinishRemovals() {
+    try { if (window.finishRemovals) await window.finishRemovals(); } catch (e) { /* the toast said so */ }
+}
+
 async function soulsyncLogout() {
     let next = null;
+    await pfFinishRemovals();
     try {
         const res = await fetch('/api/auth/logout', { method: 'POST' });
         const data = await res.json().catch(() => ({}));
@@ -1059,6 +1066,8 @@ function showLaunchPinScreen() {
             const data = await res.json();
 
             if (data.success) {
+                // signed out elsewhere meanwhile: the page picks a profile again
+                if (data.profile_required) { window.location.reload(); return; }
                 // Server session flag set by verify endpoint — consumed on next /api/profiles/current call
                 overlay.style.display = 'none';
                 initApp(); // Now safe to load the full app
@@ -1793,6 +1802,7 @@ function showPinDialog(profile, mode = 'pin') {
         if (!secret || busy || lockTimer) return;
         busy = true;
         try {
+            await pfFinishRemovals();
             const res = await fetch('/api/profiles/select', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -1928,6 +1938,7 @@ function pfReconnectSocket() {
 
 async function selectProfile(profileId) {
     _pfLastSelect = null;
+    await pfFinishRemovals();
     try {
         const res = await fetch('/api/profiles/select', {
             method: 'POST',
@@ -4957,6 +4968,15 @@ function initializeMobileNavigation() {
                 closeMobileNav();
             }
         });
+    });
+
+    // The drawer lies on top of every window, so the ones Service Status and
+    // Support open came up behind it. In the capture phase: the rows stop
+    // their click from travelling up.
+    document.querySelectorAll('.status-section, .support-button').forEach(el => {
+        el.addEventListener('click', (event) => {
+            if (!event.target.closest('.status-test-btn')) closeMobileNav();
+        }, true);
     });
 
     restoreNavSections();

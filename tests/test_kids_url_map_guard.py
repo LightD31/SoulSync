@@ -596,6 +596,8 @@ def test_subsonic_get_lists_hide_explicit_for_kids(kids_fixture):
         f"/rest/getAlbum?id={fx['exp_album_id']}&f=json&v=1.16.1&c=test",
         f"/rest/getSong?id={fx['t_exp']}&f=json&v=1.16.1&c=test",
         f"/rest/getSimilarSongs2?id={fx['t_start']}&count=20&f=json&v=1.16.1&c=test",
+        f"/rest/getSonicSimilarTracks?id={fx['t_start']}&count=20&f=json&v=1.16.1&c=test",
+        f"/rest/findSonicPath?startSongId={fx['t_start']}&endSongId={fx['t_end']}&f=json&v=1.16.1&c=test",
     ]
     leaks: list[str] = []
     for url in subsonic_urls:
