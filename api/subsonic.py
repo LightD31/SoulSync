@@ -405,6 +405,8 @@ EXTENSIONS = [
     # getTopSongs takes an artist id as well as a name
     {"name": "topSongsByArtistId", "versions": [1]},
     {"name": "indexBasedQueue", "versions": [1]},
+    # getSonicSimilarTracks and findSonicPath
+    {"name": "sonicSimilarity", "versions": [1]},
 ]
 
 
@@ -2681,6 +2683,14 @@ def _interleave_radio(owned: List[Dict[str, Any]], unowned: List[Dict[str, Any]]
     return out[:count]
 
 
+def _playable(ctx) -> Callable[[List[int]], set]:
+    """which of a list of songs this profile may play, for the pickers that
+    look through the whole library"""
+    def allow(track_ids):
+        return {int(r["id"]) for r in ctx.lib.song_rows(track_ids)}
+    return allow
+
+
 def _similar_songs(ctx) -> List[Dict[str, Any]]:
     from core.subsonic import catalogue as C
     from core.subsonic import on_the_fly as OTF
@@ -2749,9 +2759,7 @@ def _similar_songs(ctx) -> List[Dict[str, Any]]:
         try:
             from core.radio.smart import radio_tracks
 
-            def allow(track_ids):
-                return {int(r["id"]) for r in ctx.lib.song_rows(track_ids)}
-            got = radio_tracks(ctx.db, [str(seed)], limit=count, profile_id=ctx.profile_id, allow=allow,
+            got = radio_tracks(ctx.db, [str(seed)], limit=count, profile_id=ctx.profile_id, allow=_playable(ctx),
                                analyse=True) or {}
         except Exception:  # noqa: BLE001
             logger.debug("radio for %s failed", seed, exc_info=True)
@@ -2804,6 +2812,74 @@ def get_similar_songs(ctx):
 @method("getSimilarSongs2")
 def get_similar_songs2(ctx):
     return {"similarSongs2": {"song": _similar_songs(ctx)}}
+
+
+# ── sonicSimilarity: by how songs sound, nothing else ────────────────────
+
+def _sonic_seed(ctx, name: str) -> Optional[int]:
+    """the library song a sonic method starts from. None for a song you don't
+    own: there is no file to have listened to"""
+    from core.subsonic import on_the_fly as OTF
+    kind, n = L.parse_id(_required(name), L.TRACK, L.OTF)
+    if kind == L.OTF:
+        otf = OTF.get_track(ctx.db, n)
+        if not otf:
+            raise R.not_found("Song")
+        return _owned_song_by_name(ctx, str(otf.get("title") or ""), str(otf.get("artist") or ""),
+                                   int(otf.get("duration_ms") or 0))
+    if not ctx.lib.song_rows([n]):
+        raise R.not_found("Song")
+    return n
+
+
+def _blocked_artists(ctx) -> frozenset:
+    from core.discovery.blocked import BlockedArtists
+    return BlockedArtists.load(ctx.db, ctx.profile_id).library_artist_ids()
+
+
+def _sonic_matches(ctx, scores: List[Tuple[int, float]]) -> Dict[str, Any]:
+    """(song, similarity) pairs as the extension's sonicMatch list, in order"""
+    rows = {int(r["id"]): r for r in ctx.lib.song_rows([tid for tid, _ in scores])}
+    # the index's scores are cosines, the extension's run from 0 to 1
+    return {"sonicMatch": [{"entry": ctx.lib.child(rows[tid]), "similarity": round(min(1.0, max(0.0, score)), 4)}
+                           for tid, score in scores if tid in rows]}
+
+
+@method("getSonicSimilarTracks")
+def get_sonic_similar_tracks(ctx):
+    """the songs that sound most like this one, closest first. empty when the
+    analysis can't listen to it (switched off, the file out of reach)"""
+    from core.analysis import sonic
+    from core.radio.smart import analyse_missing
+    seed = _sonic_seed(ctx, "id")
+    count = _int("count", 10, 1, MAX_LIST)
+    if seed is None:
+        return _sonic_matches(ctx, [])
+    analyse_missing(ctx.db, [seed])
+    found = sonic.match(ctx.db, {seed: 1.0}, limit=count, per_artist=sonic.PER_ARTIST,
+                        skip_artists=_blocked_artists(ctx), allow=_playable(ctx))
+    return _sonic_matches(ctx, [(m["track_id"], m["score"]) for m in found])
+
+
+@method("findSonicPath")
+def find_sonic_path(ctx):
+    """a sonic adventure: from one song to another in small steps, both ends
+    in the answer. each similarity is to the first song. empty when either end
+    can't be listened to"""
+    from core.analysis import sonic
+    from core.radio.smart import analyse_missing
+    start, end = _sonic_seed(ctx, "startSongId"), _sonic_seed(ctx, "endSongId")
+    count = _int("count", 25, 2, MAX_LIST)
+    if start is None or end is None:
+        return _sonic_matches(ctx, [])
+    analyse_missing(ctx.db, [start, end])
+    if start == end:
+        path = [start] if sonic.in_index(ctx.db, start) else []
+    else:
+        path = [p["track_id"] for p in sonic.sonic_adventure(
+            ctx.db, start, end, steps=count, skip_artists=_blocked_artists(ctx), allow=_playable(ctx))]
+    near = sonic.likeness(ctx.db, start, path)
+    return _sonic_matches(ctx, [(tid, near.get(tid, 0.0)) for tid in path])
 
 
 @method("getTopSongs")

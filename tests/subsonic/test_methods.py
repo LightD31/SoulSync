@@ -14,7 +14,7 @@ PINNED = {
     # browsing
     "getIndexes", "getArtists", "getArtist", "getAlbum", "getSong", "getMusicDirectory", "getGenres",
     "getArtistInfo", "getArtistInfo2", "getAlbumInfo", "getAlbumInfo2", "getSimilarSongs", "getSimilarSongs2",
-    "getTopSongs",
+    "getTopSongs", "getSonicSimilarTracks", "findSonicPath",
     # lists and search
     "getAlbumList", "getAlbumList2", "getRandomSongs", "getSongsByGenre", "search2", "search3",
     "getStarred", "getStarred2", "getNowPlaying",

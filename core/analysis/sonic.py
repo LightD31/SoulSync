@@ -404,6 +404,17 @@ def similar_tracks(db: Any, track_id: int, *, limit: int = 20, per_artist: int =
     return out
 
 
+def likeness(db: Any, track_id: int, others: Iterable[int]) -> Dict[int, float]:
+    """how much each of these songs sounds like ``track_id``: 1.0 for itself.
+    songs the analysis hasn't reached aren't in the answer"""
+    idx = get_index(db)
+    i = idx.row.get(int(track_id))
+    if i is None:
+        return {}
+    rows = {int(t): idx.row[int(t)] for t in others if int(t) in idx.row}
+    return {t: float(idx.vecs[j] @ idx.vecs[i]) for t, j in rows.items()}
+
+
 def closeness(sims: np.ndarray, w: np.ndarray, *, blend: bool) -> np.ndarray:
     """how near each row (songs by seeds) is to the seeds as a set: their
     weighted mix, or a few of them (``match`` says when which)"""
